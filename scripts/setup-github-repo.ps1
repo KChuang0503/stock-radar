@@ -71,17 +71,21 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-# 2. 驗證 GitHub 登入狀態
+# 2. 驗證 GitHub 登入狀態（含 workflow scope 以允許推送 .github/workflows）
 Write-Host "[檢查] 確認 GitHub CLI 登入狀態..."
-gh auth status *> $null
+$authStatus = (gh auth status 2>&1 | Out-String)
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "尚未登入 GitHub，正在啟動互動式登入（請依畫面完成瀏覽器授權）..." -ForegroundColor Yellow
-    gh auth login --web --git-protocol https
+    Write-Host "尚未登入 GitHub，正在啟動互動式登入（8 碼驗證碼會自動複製到剪貼簿，請依畫面完成瀏覽器授權）..." -ForegroundColor Yellow
+    gh auth login --web --git-protocol https --scopes workflow --clipboard
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[錯誤] GitHub 登入未完成，請確認網路與授權後重試。" -ForegroundColor Red
         exit 1
     }
+} elseif ($authStatus -notmatch "workflow") {
+    Write-Host "[提示] 目前登入憑證可能缺少 workflow 權限，若推送 workflows 被拒請執行：gh auth refresh -s workflow" -ForegroundColor Yellow
 }
+
+gh auth setup-git *> $null
 
 $DetectedOwner = ""
 try {
