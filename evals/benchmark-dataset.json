@@ -1,0 +1,136 @@
+{
+  "version": "1.0.0",
+  "description": "股市雷達（STOCK RADAR）Core Eval 基準測試集：涵蓋資料庫完整性、黃金事實驗證、Prompt 解耦品質與靜態輸出就緒度",
+  "cases": [
+    {
+      "id": "DB-001",
+      "category": "data-integrity",
+      "title": "全站收錄標的總數維持 116 檔且與 meta.stats.uniqueStocks 一致",
+      "type": "stock_count_exact",
+      "expectedCount": 116
+    },
+    {
+      "id": "DB-002",
+      "category": "data-integrity",
+      "title": "所有個股主鍵（key）與網址代稱（slug）唯一且無重複",
+      "type": "unique_stock_keys_and_slugs"
+    },
+    {
+      "id": "DB-003",
+      "category": "data-integrity",
+      "title": "台股四碼代碼格式全部符合 ^\\d{4}$ 且美股代碼格式合法",
+      "type": "ticker_format_valid"
+    },
+    {
+      "id": "DB-004",
+      "category": "data-integrity",
+      "title": "所有 memberships、clusters 與 relations 外鍵關聯皆有效",
+      "type": "foreign_key_integrity"
+    },
+    {
+      "id": "DB-005",
+      "category": "data-integrity",
+      "title": "所有標的皆具備非空核心定性、自由現金流驗證與風險註記",
+      "type": "required_research_fields"
+    },
+    {
+      "id": "FACT-001",
+      "category": "golden-facts",
+      "title": "奇鋐代碼回歸驗證：必為 TW:3017 且名稱不可誤標於 TW:3015",
+      "type": "stock_fact",
+      "stockKey": "TW:3017",
+      "expectedTicker": "3017",
+      "nameIncludes": "奇鋐",
+      "forbiddenKey": "TW:3015"
+    },
+    {
+      "id": "FACT-002",
+      "category": "golden-facts",
+      "title": "台達電 TW:2308 同時覆蓋 energy 與 ai 雙主題",
+      "type": "stock_fact",
+      "stockKey": "TW:2308",
+      "expectedTicker": "2308",
+      "nameIncludes": "台達電",
+      "expectedThemes": ["energy", "ai"],
+      "expectDualTheme": true
+    },
+    {
+      "id": "FACT-003",
+      "category": "golden-facts",
+      "title": "跨市場核心傳導驗證：存在 US:NVDA → TW:2330 供應鏈關係",
+      "type": "relation_exists",
+      "fromKey": "US:NVDA",
+      "toKey": "TW:2330",
+      "expectCrossMarket": true
+    },
+    {
+      "id": "FACT-004",
+      "category": "golden-facts",
+      "title": "GE Vernova（US:GEV）於能源電力主題為 core 核心通吃定位",
+      "type": "membership_status",
+      "stockKey": "US:GEV",
+      "themeId": "energy",
+      "expectedStatus": "core"
+    },
+    {
+      "id": "FACT-005",
+      "category": "golden-facts",
+      "title": "產業主題總數為 2（energy 與 ai）且各含四大供應鏈層級",
+      "type": "themes_structure",
+      "expectedThemeIds": ["energy", "ai"],
+      "expectedTierCount": 4
+    },
+    {
+      "id": "PROMPT-001",
+      "category": "prompt-decoupling",
+      "title": "prompts 目錄至少包含 2 份獨立 YAML 模板並具齊備中繼欄位",
+      "type": "prompts_valid",
+      "minPromptFiles": 2,
+      "requiredKeys": ["id:", "version:", "owner:", "model_policy:", "system_prompt:", "guardrails:"]
+    },
+    {
+      "id": "PROMPT-002",
+      "category": "prompt-decoupling",
+      "title": "Prompt 與 .env.example 不含任何真實 API Key 或私密憑證模式",
+      "type": "no_secret_patterns"
+    },
+    {
+      "id": "HYGIENE-001",
+      "category": "prompt-decoupling",
+      "title": ".gitignore 嚴格排除 .env、向量資料庫（.chroma / *.faiss）與模型權重",
+      "type": "gitignore_rules",
+      "requiredPatterns": [".env", ".chroma/", "*.faiss", "*.safetensors", "*.gguf", "node_modules/"]
+    },
+    {
+      "id": "BUILD-001",
+      "category": "static-pages-readiness",
+      "title": "靜態輸出目錄包含 Cloudflare Pages 必需之 _headers 與核心頁面",
+      "type": "static_files_exist",
+      "requiresBuildFlag": true,
+      "requiredPaths": [
+        "_headers",
+        "index.html",
+        "404.html",
+        "themes/index.html",
+        "themes/energy/index.html",
+        "themes/ai/index.html",
+        "stocks/index.html",
+        "methodology/index.html"
+      ]
+    },
+    {
+      "id": "BUILD-002",
+      "category": "static-pages-readiness",
+      "title": "全部 116 檔個股明細靜態頁（stocks/<slug>/index.html）皆已預先產出",
+      "type": "all_stock_static_pages",
+      "requiresBuildFlag": true
+    },
+    {
+      "id": "BUILD-003",
+      "category": "static-pages-readiness",
+      "title": "靜態 HTML 產物不包含未經替換的 /api/search 或 /api/stocks 呼叫",
+      "type": "no_legacy_api_calls_in_out",
+      "requiresBuildFlag": true
+    }
+  ]
+}

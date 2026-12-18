@@ -1,0 +1,21 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/*.html
+  Cache-Control: no-cache, must-revalidate
+
+/
+  Cache-Control: no-cache, must-revalidate
+
+/themes/*
+  Cache-Control: no-cache, must-revalidate
+
+/stocks/*
+  Cache-Control: no-cache, must-revalidate
+
+/methodology/*
+  Cache-Control: no-cache, must-revalidate
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

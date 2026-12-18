@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台美跨市場供應鏈關係圖譜 · 能源與 AI 電力基建</title>
+  <link rel="stylesheet" href="styles.css?v=20261218i" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部精煉 Header -->
+    <header class="app-header">
+      <div class="header-main">
+        <div class="title-row">
+          <h1 class="app-title" id="appTitle">台美能源與 AI 電力跨市場供應鏈圖譜</h1>
+          <div class="info-anchor">
+            <button
+              type="button"
+              id="infoToggleBtn"
+              class="icon-info-btn"
+              aria-label="研究基準與分級說明"
+              aria-expanded="false"
+              aria-controls="infoPopover"
+              title="研究基準與分級說明"
+            >i</button>
+            <div id="infoPopover" class="info-popover" role="dialog" aria-label="研究基準與分級說明" hidden>
+              <div class="info-popover-header">
+                <span class="info-popover-title">研究口徑與分級定義</span>
+                <button type="button" id="infoCloseBtn" class="popover-close-btn" aria-label="關閉說明">✕</button>
+              </div>
+              <dl class="info-list">
+                <dt>資料基準日</dt>
+                <dd>2026 年 12 月（已核對美股最新上市狀態與台股四碼代碼）。</dd>
+                <dt>四層結構口徑</dt>
+                <dd id="infoTiersDesc">上游 · 資源開採與算力用電 → 中游 · 管線、煉化與基載發電 → 中游設備 · 電網重電與 AI 電源 → 下游 · 工程統包、海運與綠能應用。</dd>
+                <dt>訂單分級標準</dt>
+                <dd><strong>核心通吃</strong>：具備獨佔/寡佔壁壘與定價權；<strong>外溢分食</strong>：具訂單動能但面臨二供或毛利壓縮；<strong>邊緣化警戒</strong>：技術規格落後、替代風險高或低毛利承壓。</dd>
+                <dt>畫布操作指南</dt>
+                <dd>拖曳群組框可自由排列；滾輪或點擊縮放比例切換宏觀/微觀視角；點擊任一個股即切換三欄聚焦概念子圖。</dd>
+              </dl>
+            </div>
+          </div>
+          <span class="badge badge-neutral tabular-nums">基準 2026-12</span>
+        </div>
+        <div class="header-actions">
+          <div class="segmented" role="group" aria-label="產業主題切換">
+            <button type="button" class="seg-btn active" data-industry-theme="energy">能源與 AI 電力</button>
+            <button type="button" class="seg-btn" data-industry-theme="ai">AI 算力供應鏈</button>
+          </div>
+          <button
+            type="button"
+            id="utilityToggleBtn"
+            class="btn btn-ghost btn-sm"
+            aria-expanded="true"
+            aria-controls="utilityBar"
+          >
+            <span id="utilityToggleLabel">收起控制列</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 可收折工具列 -->
+      <div id="utilityBar" class="utility-bar">
+        <div class="utility-group">
+          <span class="utility-label">景氣視角</span>
+          <div class="segmented" role="group" aria-label="景氣視角切換">
+            <button type="button" class="seg-btn active" data-cycle="expansion">擴張建置期</button>
+            <button type="button" class="seg-btn" data-cycle="monetization">應用變現驗證期</button>
+          </div>
+        </div>
+        <div class="utility-group">
+          <span class="utility-label">主題模式</span>
+          <div class="segmented" role="group" aria-label="深淺色主題切換">
+            <button type="button" class="seg-btn active" data-theme-choice="light">淺色</button>
+            <button type="button" class="seg-btn" data-theme-choice="dark">深色</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 關鍵 KPI 摘要卡 -->
+    <section class="kpi-grid" aria-label="核心指標摘要">
+      <article class="kpi-card">
+        <div class="kpi-label">追蹤標的總數</div>
+        <div class="kpi-value tabular-nums" id="kpiTotalCount">--</div>
+        <div class="kpi-meta tabular-nums" id="kpiMarketSplit">美股 -- / 台股 --</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label" id="kpi2Label">2026 能源板塊 YTD</div>
+        <div class="kpi-value tabular-nums" id="kpi2Value">XLE +30.4%</div>
+        <div class="kpi-meta" id="kpi2Meta">煉油 MPC +114% vs. 核鈾 URA -35%</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">核心通吃標的</div>
+        <div class="kpi-value tabular-nums text-success" id="kpiCoreCount">--</div>
+        <div class="kpi-meta">具寡佔定價權與高 FCF 轉換</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">邊緣化警戒標的</div>
+        <div class="kpi-value tabular-nums text-error" id="kpiMarginalCount">--</div>
+        <div class="kpi-meta" id="kpi4Meta">遠期概念殺估值、高履約風險或轉型承壓</div>
+      </article>
+    </section>
+
+    <!-- 主架構 Frame 容器：三合一整合「跨市場供應鏈概念圖（無限畫布）」工作台 -->
+    <main class="main-frame">
+      <!-- 統一工作台控制列 -->
+      <div class="unified-controls">
+        <div class="concept-toolbar">
+          <div class="concept-toolbar-left">
+            <button type="button" id="conceptBackBtn" class="btn btn-primary btn-sm" hidden>
+              ← 返回全景概念圖
+            </button>
+            <div class="segmented" role="group" aria-label="股市拆解切換">
+              <button type="button" class="seg-btn active" data-market-filter="ALL">全部台美</button>
+              <button type="button" class="seg-btn" data-market-filter="US">僅看美股</button>
+              <button type="button" class="seg-btn" data-market-filter="TW">僅看台股</button>
+            </div>
+            <div class="segmented" role="group" aria-label="呈現模式切換">
+              <button type="button" class="seg-btn active" data-display-mode="canvas">無限畫布</button>
+              <button type="button" class="seg-btn" data-display-mode="matrix">吃單矩陣</button>
+            </div>
+            <div class="info-anchor">
+              <button
+                type="button"
+                id="weightInfoBtn"
+                class="icon-info-btn"
+                aria-label="供應鏈權重評分口徑"
+                aria-expanded="false"
+                aria-controls="weightInfoPopover"
+                title="供應鏈權重評分口徑"
+              >i</button>
+              <div id="weightInfoPopover" class="info-popover" role="dialog" aria-label="供應鏈權重評分口徑" hidden>
+                <div class="info-popover-header">
+                  <span class="info-popover-title">供應鏈權重評分口徑（1–100）</span>
+                  <button type="button" id="weightInfoCloseBtn" class="popover-close-btn" aria-label="關閉權重說明">✕</button>
+                </div>
+                <dl class="info-list">
+                  <dt>技術不可替代性（40%）</dt>
+                  <dd id="weightTechDesc">是否卡位 800V HVDC 電源、BBU、燃氣輪機、北美高壓變壓器或低成本油氣／收費管線壁壘。</dd>
+                  <dt>訂單市佔集中度（35%）</dt>
+                  <dd>於全球巨頭或主力平台 AVL 中的份額與定價權。</dd>
+                  <dt>跨市場傳導乘數（25%）</dt>
+                  <dd>對上下游台美關聯企業產能排程與毛利結構的牽動力。</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+
+          <div class="concept-toolbar-right">
+            <div class="concept-actions">
+              <button type="button" id="canvasResetLayoutBtn" class="btn btn-outline btn-sm">重設視圖</button>
+              <button type="button" id="conceptOpenDrawerBtn" class="btn btn-outline btn-sm" hidden>開啟剖析抽屜</button>
+            </div>
+            <div id="canvasZoomControls" class="canvas-zoom-controls" aria-label="無限畫布縮放控制">
+              <button type="button" id="canvasZoomOutBtn" class="btn btn-outline btn-sm" aria-label="縮小畫布">−</button>
+              <button type="button" id="canvasZoomReadoutBtn" class="btn btn-outline btn-sm tabular-nums" title="點擊切換宏觀 / 微觀視角">70% · 微觀</button>
+              <button type="button" id="canvasZoomInBtn" class="btn btn-outline btn-sm" aria-label="放大畫布">+</button>
+              <button type="button" id="canvasFitBtn" class="btn btn-outline btn-sm">適應畫面</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 吃單 vs 邊緣化聯動濾鏡列 -->
+        <div class="breakdown-filters">
+          <div class="filter-pills" role="group" aria-label="吃單與邊緣化位階篩選">
+            <button type="button" class="pill-btn active" data-status-filter="all">全部位階</button>
+            <button type="button" class="pill-btn" data-status-filter="core">核心通吃</button>
+            <button type="button" class="pill-btn" data-status-filter="spillover">外溢分食</button>
+            <button type="button" class="pill-btn" data-status-filter="marginalized">邊緣化警戒</button>
+          </div>
+
+          <div class="filter-right">
+            <select id="tierSelectFilter" class="select-input" aria-label="四層供應鏈篩選">
+              <option value="all">全部四層</option>
+              <option value="tier1">上游 · 訂單來源</option>
+              <option value="tier2">中游 · 核心製造</option>
+              <option value="tier3">中游供應商 · 設備 · 使能者</option>
+              <option value="tier4">下游 · 終端應用</option>
+            </select>
+            <input
+              type="search"
+              id="stockSearchInput"
+              class="search-input"
+              placeholder="搜尋代碼／簡稱（Enter 聚焦）"
+              aria-label="搜尋代碼或公司名稱"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- 統一市場權重與吃單統計條 -->
+      <div id="unifiedSummaryStrip" class="unified-summary-strip">
+        <div id="mindmapWeightBar" class="mindmap-weight-bar"></div>
+      </div>
+
+      <!-- 狀態與圖例列 -->
+      <div class="panel-toolbar">
+        <div class="toolbar-status" id="crossSelectionStatus">
+          <span>全景概念圖 · 9 族群</span>
+        </div>
+        <div class="toolbar-legend">
+          <span class="legend-item"><i class="dot dot-selected"></i>已選焦點</span>
+          <span class="legend-item"><i class="dot dot-upstream"></i>上游依賴／發單</span>
+          <span class="legend-item"><i class="dot dot-downstream"></i>下游受惠／出貨</span>
+          <span class="legend-item"><span class="mm-mkt-badge mm-mkt-us">US</span>美股</span>
+          <span class="legend-item"><span class="mm-mkt-badge mm-mkt-tw">TW</span>台股</span>
+        </div>
+      </div>
+
+      <!-- 主舞台 A：無限畫布容器（displayMode === 'canvas'） -->
+      <section id="canvasWorkspaceSection" class="workspace-section">
+        <!-- 桌面端無限畫布舞台（>= 960px 顯示） -->
+        <div id="conceptViewport" class="concept-viewport">
+          <div id="conceptStage" class="concept-stage">
+            <div id="conceptSwimlanesLayer" class="concept-swimlanes-layer" aria-hidden="true"></div>
+            <svg id="conceptEdgesSvg" class="concept-edges-svg" aria-hidden="true"></svg>
+            <div id="conceptNodesLayer" class="concept-nodes-layer"></div>
+            <svg id="conceptEdgeLabelsSvg" class="concept-edge-labels-svg" aria-hidden="true"></svg>
+            <div id="conceptParticleLayer" class="concept-particle-layer" aria-hidden="true"></div>
+          </div>
+
+          <!-- 右下角即時小地圖 -->
+          <div id="conceptMinimap" class="concept-minimap" aria-label="畫布即時小地圖">
+            <svg id="minimapSvg" class="minimap-svg" viewBox="0 0 2320 1560"></svg>
+          </div>
+        </div>
+
+        <!-- 行動端概念圖流式視圖（< 960px 顯示） -->
+        <div id="mobileConceptContainer" class="mobile-concept-container"></div>
+      </section>
+
+      <!-- 主舞台 B：吃單矩陣視角（displayMode === 'matrix'） -->
+      <section id="matrixViewContainer" class="workspace-section" hidden></section>
+
+      <!-- 焦點未上市／維持私募追蹤 -->
+      <div id="privateRadarSection" class="private-radar" hidden></div>
+
+      <!-- 底部深度檢核區（分段 Tabs） -->
+      <section class="audit-section" aria-label="深度檢核與反方壓力測試">
+        <div class="audit-tabs" role="tablist" aria-label="深度檢核分頁">
+          <button type="button" role="tab" id="auditClosedLoopTab" class="audit-tab-btn active" data-audit-tab="closed-loop" aria-selected="true">
+            油氣週期 ↔ AI 電力 FCF 閉環
+          </button>
+          <button type="button" role="tab" class="audit-tab-btn" data-audit-tab="asymmetry" aria-selected="false">
+            台美結構不對稱對照表
+          </button>
+          <button type="button" role="tab" class="audit-tab-btn" data-audit-tab="counter-risk" aria-selected="false">
+            反方壓力測試
+          </button>
+        </div>
+
+        <div id="auditContent" class="audit-content"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 全域粒子消散層（矩陣與行動端切換使用） -->
+  <div id="globalParticleOverlay" class="global-particle-overlay" aria-hidden="true"></div>
+
+  <!-- 詳情檢視抽屜（桌面側欄 / 行動底部滑出） -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="detailDrawer" class="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <div class="drawer-header">
+      <div class="drawer-badges" id="drawerBadges"></div>
+      <button type="button" id="drawerCloseBtn" class="drawer-close-btn" aria-label="關閉詳情面板">✕</button>
+    </div>
+    <h2 id="drawerTitle" class="drawer-title"></h2>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
+
+  <script src="data.js?v=20261218i"></script>
+  <script src="data-energy.js?v=20261218i"></script>
+  <script src="app.js?v=20261218i"></script>
+</body>
+</html>

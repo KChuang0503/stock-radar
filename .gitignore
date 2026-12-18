@@ -1,0 +1,54 @@
+# --- 敏感憑證與環境變數 ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets/
+
+# --- 本地向量資料庫與嵌入快取 ---
+.chroma/
+chroma_db/
+*.chroma
+*.faiss
+*.faiss.index
+*.sqlite
+*.sqlite3
+*.db
+vectordb/
+qdrant_storage/
+lancedb/
+
+# --- 大型模型權重與張量檔案 ---
+*.safetensors
+*.gguf
+*.ggml
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+models/
+weights/
+
+# --- Node.js 與 Next.js 建置產物 ---
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.vercel/
+next-env.d.ts
+
+# --- Eval 暫存輸出與作業系統雜項 ---
+evals/latest-report.md
+evals/pr-report.md
+.DS_Store
+Thumbs.db
+desktop.ini

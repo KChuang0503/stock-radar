@@ -1,0 +1,135 @@
+name: PR Eval & Branch Guard
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  branch-and-hygiene-guard:
+    name: branch-and-hygiene-guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate PR branch naming convention
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          echo "Checking source branch: $HEAD_REF"
+          if [[ ! "$HEAD_REF" =~ ^(feat|exp|fix)/[a-z0-9][a-z0-9._-]*$ ]]; then
+            echo "::error::分支名稱 '$HEAD_REF' 不符合規範，必須以 feat/、exp/ 或 fix/ 開頭（小寫英數與連字號）。"
+            exit 1
+          fi
+
+      - name: Scan tracked files for secrets, vector DBs, and oversized weights
+        shell: bash
+        run: |
+          BAD_FILES=()
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              .env|.env.*)
+                if [[ "$file" != ".env.example" ]]; then
+                  BAD_FILES+=("$file (env secret)")
+                fi
+                ;;
+              *.pem|*.key|*.chroma|*.faiss|*.faiss.index|*.safetensors|*.gguf|*.ggml|*.pt|*.pth|*.ckpt|*.onnx|*.h5)
+                BAD_FILES+=("$file (forbidden binary/vector artifact)")
+                ;;
+              .chroma/*|chroma_db/*|vectordb/*|qdrant_storage/*|lancedb/*|models/*|weights/*)
+                BAD_FILES+=("$file (forbidden local DB/weight dir)")
+                ;;
+            esac
+            if [[ -f "$file" ]]; then
+              SIZE_BYTES=$(wc -c < "$file")
+              if (( SIZE_BYTES > 10485760 )); then
+                BAD_FILES+=("$file (${SIZE_BYTES} bytes > 10MB)")
+              fi
+            fi
+          done < <(git ls-files -z)
+
+          if (( ${#BAD_FILES[@]} > 0 )); then
+            printf '::error::偵測到禁止納入版控的檔案:\n'
+            printf ' - %s\n' "${BAD_FILES[@]}"
+            exit 1
+          fi
+          echo "Hygiene scan passed: 0 forbidden files."
+
+  typecheck-build-and-eval:
+    name: typecheck-build-and-eval
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: stock-radar/package-lock.json
+
+      - name: Install dependencies
+        working-directory: stock-radar
+        run: npm ci
+
+      - name: TypeScript typecheck
+        working-directory: stock-radar
+        run: npm run typecheck
+
+      - name: Build static export
+        working-directory: stock-radar
+        run: npm run build
+
+      - name: Run Core Eval suite
+        run: node evals/run-eval.mjs --check-build --output evals/pr-report.md
+
+      - name: Publish summary to workflow job
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f evals/pr-report.md ]]; then
+            cat evals/pr-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Post or update PR Eval comment
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const reportPath = "evals/pr-report.md";
+            if (!fs.existsSync(reportPath)) return;
+            const body = fs.readFileSync(reportPath, "utf8");
+            const marker = "<!-- stock-radar-eval-report -->";
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.type === "Bot" && c.body?.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
