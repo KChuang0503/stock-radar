@@ -121,9 +121,6 @@ export function StockQuickDrawer() {
                   <span className="font-mono" style={{ fontWeight: 700, fontSize: "15px" }}>
                     {data.stock.ticker}
                   </span>
-                  {data.stock.isDualTheme && (
-                    <span className="dual-chip">跨雙主題樞紐</span>
-                  )}
                 </div>
                 <h3 className="card-title" style={{ wordBreak: "break-word" }}>
                   {data.stock.name}
@@ -141,13 +138,24 @@ export function StockQuickDrawer() {
             {data && (
               <button
                 type="button"
-                className={`star-btn${starred ? " is-starred" : ""}`}
+                className={`star-btn-circle${starred ? " is-starred" : ""}`}
                 onClick={() => toggleStar(data.stock.key)}
                 aria-label={starred ? "移出自選追蹤" : "加入自選追蹤"}
+                title={starred ? "移出自選追蹤" : "加入自選追蹤"}
+                aria-pressed={starred}
                 tabIndex={isOpen ? 0 : -1}
               >
-                <span aria-hidden="true">{starred ? "★" : "☆"}</span>
-                <span>{starred ? "已收藏" : "收藏"}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill={starred ? "currentColor" : "none"}
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
               </button>
             )}
             <button
@@ -187,7 +195,7 @@ export function StockQuickDrawer() {
                 <div
                   className="md-segmented"
                   role="tablist"
-                  aria-label="雙主題視角切換"
+                  aria-label="所屬主題視角切換"
                 >
                   {data.memberships.map((m) => {
                     const active = m.themeId === activeMembership.themeId;
@@ -381,6 +389,7 @@ export function StockQuickDrawer() {
             <Link
               href={`/stocks/${data.stock.slug}`}
               className="md-btn md-btn-filled--tertiary"
+              style={{ flex: "1 1 auto" }}
               onClick={closeStockDrawer}
               tabIndex={isOpen ? 0 : -1}
             >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useProseScrollSpy } from "@/lib/useProseScrollSpy";
 import type { AuditPanel, Cluster, Theme } from "@/lib/types";
 
 interface ThemeAuditTabProps {
@@ -9,11 +10,18 @@ interface ThemeAuditTabProps {
   audits: AuditPanel[];
 }
 
-type AuditSectionId = "audit-loop" | "audit-asym" | "audit-cash" | "audit-risk";
+const AUDIT_SECTION_IDS = [
+  "audit-loop",
+  "audit-asym",
+  "audit-cash",
+  "audit-risk",
+] as const;
+
+type AuditSectionId = (typeof AUDIT_SECTION_IDS)[number];
 
 export function ThemeAuditTab({ theme, clusters, audits }: ThemeAuditTabProps) {
-  const [activeSection, setActiveSection] = useState<AuditSectionId>("audit-loop");
   const [showAllClusters, setShowAllClusters] = useState<boolean>(false);
+  const { activeId, tocRef, scrollToSection } = useProseScrollSpy(AUDIT_SECTION_IDS);
 
   const closedLoopPanel = audits.find(
     (panel): panel is Extract<AuditPanel, { kind: "closedLoop" | "counterRisk" }> =>
@@ -31,14 +39,6 @@ export function ThemeAuditTab({ theme, clusters, audits }: ThemeAuditTabProps) {
   const visibleClusters = showAllClusters ? clusters : clusters.slice(0, 5);
   const remainingClusters = Math.max(0, clusters.length - visibleClusters.length);
 
-  const scrollToSection = (id: AuditSectionId) => {
-    setActiveSection(id);
-    const target = document.getElementById(id);
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
   const tocItems: Array<{ id: AuditSectionId; label: string }> = [
     { id: "audit-loop", label: `01 ${closedLoopPanel?.title ?? theme.auditClosedLoopLabel}` },
     { id: "audit-asym", label: `02 ${asymmetryPanel?.title ?? "台美結構不對稱對照"}` },
@@ -52,12 +52,13 @@ export function ThemeAuditTab({ theme, clusters, audits }: ThemeAuditTabProps) {
       style={{ paddingBottom: "var(--space-8)" }}
       aria-label="深度檢核與反方壓力測試"
     >
-      <aside className="prose-toc" aria-label="章節目錄">
+      <aside ref={tocRef} className="prose-toc" aria-label="章節目錄">
         {tocItems.map((item) => (
           <button
             key={item.id}
             type="button"
-            className={`prose-toc-link${activeSection === item.id ? " is-active" : ""}`}
+            className={`prose-toc-link${activeId === item.id ? " is-active" : ""}`}
+            aria-current={activeId === item.id ? "true" : undefined}
             onClick={() => scrollToSection(item.id)}
           >
             {item.label}
@@ -69,6 +70,8 @@ export function ThemeAuditTab({ theme, clusters, audits }: ThemeAuditTabProps) {
         className="reading-prose"
         style={{
           maxWidth: "720px",
+          width: "100%",
+          minWidth: 0,
           fontSize: "16px",
           lineHeight: 1.68,
         }}
@@ -91,17 +94,23 @@ export function ThemeAuditTab({ theme, clusters, audits }: ThemeAuditTabProps) {
           </div>
         )}
 
-        {/* 02 · 台美結構不對稱對照（桌面端表格 vertical-align: middle；行動端上下對照卡，零橫滑） */}
+        {/* 02 · 台美結構不對稱對照（桌機固定比例換行表 vertical-align: middle；平板/行動端上下對照卡，零橫滑） */}
         <h2 id="audit-asym">02 · {asymmetryPanel?.title ?? "台美結構性不對稱總表"}</h2>
         {asymmetryPanel && asymmetryPanel.rows.length > 0 && (
-          <div style={{ margin: "var(--space-4) 0 var(--space-6)" }}>
-            <table className="editorial-table editorial-table--responsive">
+          <div style={{ margin: "var(--space-4) 0 var(--space-6)", width: "100%", overflowX: "clip" }}>
+            <table className="editorial-table editorial-table--clean editorial-table--responsive">
+              <colgroup>
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "27%" }} />
+                <col style={{ width: "27%" }} />
+                <col style={{ width: "28%" }} />
+              </colgroup>
               <thead>
                 <tr>
-                  <th style={{ verticalAlign: "middle", width: "18%" }}>層級</th>
-                  <th style={{ verticalAlign: "middle", width: "27%" }}>美股角色</th>
-                  <th style={{ verticalAlign: "middle", width: "27%" }}>台股角色</th>
-                  <th style={{ verticalAlign: "middle", width: "28%" }}>配置意涵</th>
+                  <th style={{ verticalAlign: "middle" }}>層級</th>
+                  <th style={{ verticalAlign: "middle" }}>美股角色</th>
+                  <th style={{ verticalAlign: "middle" }}>台股角色</th>
+                  <th style={{ verticalAlign: "middle" }}>配置意涵</th>
                 </tr>
               </thead>
               <tbody>

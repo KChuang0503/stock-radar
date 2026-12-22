@@ -22,15 +22,56 @@ interface StocksDirectoryViewProps {
 
 type ViewMode = "directory" | "table";
 
+const MAX_VISIBLE_THEME_CHIPS = 4;
+const MAX_ROW_THEMES = 4;
+
+function StarIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  );
+}
+
 export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDirectoryViewProps) {
   const { openInfoModal, openStockDrawer, isStarred, toggleStar } = useAppShell();
   const [viewMode, setViewMode] = useState<ViewMode>("directory");
   const [market, setMarket] = useState<"ALL" | Market>("ALL");
   const [status, setStatus] = useState<"ALL" | OrderStatus>("ALL");
-  const [themeFilter, setThemeFilter] = useState<"ALL" | ThemeId>("ALL");
-  const [dualOnly, setDualOnly] = useState(false);
+  const [selectedThemes, setSelectedThemes] = useState<ThemeId[]>([]);
+  const [showAllThemes, setShowAllThemes] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<StockSortOption>("weight_desc");
+
+  const toggleThemeSelection = (tid: ThemeId) => {
+    setSelectedThemes((prev) =>
+      prev.includes(tid) ? prev.filter((item) => item !== tid) : [...prev, tid]
+    );
+  };
+
+  const visibleThemeChips = useMemo(() => {
+    if (showAllThemes || themes.length <= MAX_VISIBLE_THEME_CHIPS) {
+      return themes;
+    }
+    const base = themes.slice(0, MAX_VISIBLE_THEME_CHIPS);
+    const baseIds = new Set(base.map((t) => t.id));
+    const extraSelected = themes.filter(
+      (t) => !baseIds.has(t.id) && selectedThemes.includes(t.id)
+    );
+    return [...base, ...extraSelected];
+  }, [themes, showAllThemes, selectedThemes]);
+
+  const hiddenThemeCount = Math.max(0, themes.length - visibleThemeChips.length);
 
   const themeTitleMap = useMemo(() => {
     const map: Record<ThemeId, string> = { energy: "能源與 AI 電力", ai: "AI 算力供應鏈" };
@@ -45,8 +86,12 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
     const list = stocksData.items.filter((st) => {
       if (market !== "ALL" && st.market !== market) return false;
       if (status !== "ALL" && st.primaryStatus !== status) return false;
-      if (themeFilter !== "ALL" && !st.themeIds.includes(themeFilter)) return false;
-      if (dualOnly && !st.isDualTheme) return false;
+      if (
+        selectedThemes.length > 0 &&
+        !st.themeIds.some((tid) => selectedThemes.includes(tid))
+      ) {
+        return false;
+      }
       if (kw) {
         const hay = `${st.ticker} ${st.name} ${st.primarySegment} ${st.orderVerdict}`.toLowerCase();
         if (!hay.includes(kw)) return false;
@@ -71,9 +116,9 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
       }
     });
     return sorted;
-  }, [stocksData.items, market, status, themeFilter, dualOnly, query, sort]);
+  }, [stocksData.items, market, status, selectedThemes, query, sort]);
 
-  // 依主題 → 細分族群組織極簡多欄索引（116 檔去重不重複出現）
+  // 依主題 → 細分族群組織極簡多欄索引（跨多主題呈現時去重唯一）
   const directorySections = useMemo(() => {
     const filteredMap = new Map<string, StockMaster>();
     for (const st of filteredStocks) {
@@ -81,12 +126,11 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
     }
 
     const targetThemes =
-      themeFilter === "energy"
-        ? themes.filter((t) => t.id === "energy")
-        : themeFilter === "ai"
-          ? themes.filter((t) => t.id === "ai")
-          : themes;
+      selectedThemes.length === 0
+        ? themes
+        : themes.filter((t) => selectedThemes.includes(t.id));
 
+    const shouldDedupe = targetThemes.length > 1;
     const seen = new Set<string>();
     const sections: Array<{
       theme: ThemeSummaryItem;
@@ -102,7 +146,7 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
         for (const stockKey of cluster.stockKeys) {
           const st = filteredMap.get(stockKey);
           if (!st) continue;
-          if (themeFilter === "ALL" && seen.has(stockKey)) continue;
+          if (shouldDedupe && seen.has(stockKey)) continue;
           seen.add(stockKey);
           items.push(st);
         }
@@ -117,16 +161,15 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
     }
 
     return sections;
-  }, [filteredStocks, themeFilter, themes, clusters]);
+  }, [filteredStocks, selectedThemes, themes, clusters]);
 
   const hasActiveFilter =
-    market !== "ALL" || status !== "ALL" || themeFilter !== "ALL" || dualOnly || Boolean(query.trim());
+    market !== "ALL" || status !== "ALL" || selectedThemes.length > 0 || Boolean(query.trim());
 
   const resetAll = () => {
     setMarket("ALL");
     setStatus("ALL");
-    setThemeFilter("ALL");
-    setDualOnly(false);
+    setSelectedThemes([]);
     setQuery("");
     setSort("weight_desc");
   };
@@ -248,37 +291,43 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
             })}
           </div>
 
-          <div className="md-chips filter-pills" role="group" aria-label="主題與雙主題樞紐篩選">
-            {(
-              [
-                { id: "ALL", label: "全部主題" },
-                { id: "energy", label: "能源與 AI 電力" },
-                { id: "ai", label: "AI 算力供應鏈" },
-              ] as const
-            ).map((opt) => {
-              const active = themeFilter === opt.id;
+          <div className="md-chips filter-pills" role="group" aria-label="產業主題多選篩選">
+            <button
+              type="button"
+              className={`md-chip filter-pill${selectedThemes.length === 0 ? " is-active is-selected" : ""}`}
+              onClick={() => setSelectedThemes([])}
+              aria-pressed={selectedThemes.length === 0}
+            >
+              {selectedThemes.length === 0 && <span className="md-check-mark" aria-hidden="true">✓</span>}
+              <span>全部主題</span>
+            </button>
+            {visibleThemeChips.map((themeItem) => {
+              const active = selectedThemes.includes(themeItem.id);
               return (
                 <button
-                  key={opt.id}
+                  key={themeItem.id}
                   type="button"
                   className={`md-chip filter-pill${active ? " is-active is-selected" : ""}`}
-                  onClick={() => setThemeFilter(opt.id)}
+                  onClick={() => toggleThemeSelection(themeItem.id)}
                   aria-pressed={active}
                 >
                   {active && <span className="md-check-mark" aria-hidden="true">✓</span>}
-                  <span>{opt.label}</span>
+                  <span>{themeItem.shortTitle}</span>
                 </button>
               );
             })}
-            <button
-              type="button"
-              className={`md-chip filter-pill${dualOnly ? " is-active is-selected" : " md-chip--amber"}`}
-              onClick={() => setDualOnly((prev) => !prev)}
-              aria-pressed={dualOnly}
-            >
-              {dualOnly && <span className="md-check-mark" aria-hidden="true">✓</span>}
-              <span>僅看雙主題樞紐 ({stocksData.facets.dualCount})</span>
-            </button>
+            {themes.length > MAX_VISIBLE_THEME_CHIPS && (
+              <button
+                type="button"
+                className="md-chip filter-pill md-chip--assist"
+                onClick={() => setShowAllThemes((prev) => !prev)}
+                aria-expanded={showAllThemes}
+              >
+                <span>
+                  {showAllThemes ? "收合主題" : `+ 更多主題（${hiddenThemeCount}）`}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -405,14 +454,6 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
                               {st.ticker}
                             </span>
                             <span>{st.name}</span>
-                            {st.isDualTheme && (
-                              <span
-                                className="caption-meta"
-                                style={{ color: "var(--md-sys-color-on-tertiary-container)", fontWeight: 600 }}
-                              >
-                                雙
-                              </span>
-                            )}
                           </Link>
                         </li>
                       ))}
@@ -424,130 +465,190 @@ export function StocksDirectoryView({ stocksData, clusters, themes }: StocksDire
           ))}
         </div>
       ) : (
-        <div className="editorial-table-wrap" style={{ paddingBottom: "var(--space-12)" }}>
-          <table className="editorial-table editorial-table--responsive">
-            <thead>
-              <tr>
-                <th style={{ minWidth: "230px", verticalAlign: "middle" }}>標的 / 細分領域</th>
-                <th style={{ minWidth: "126px", verticalAlign: "middle" }}>訂單位階</th>
-                <th style={{ minWidth: "130px", verticalAlign: "middle" }}>歸屬主題</th>
-                <th style={{ minWidth: "250px", verticalAlign: "middle" }}>L1 一句話定性</th>
-                <th style={{ minWidth: "105px", verticalAlign: "middle" }}>最高權重</th>
-                <th style={{ minWidth: "156px", textAlign: "right", verticalAlign: "middle" }}>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredStocks.map((st) => {
-                const starred = isStarred(st.key);
-                return (
-                  <tr
-                    key={st.key}
-                    className="is-clickable"
-                    onClick={() => openStockDrawer(st.slug, st.primaryThemeId)}
-                  >
-                    <td style={{ verticalAlign: "middle" }}>
-                      <div className="rail-cell">
-                        <span className={`status-rail status-rail--${st.primaryStatus}`} aria-hidden="true" />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                            <span className={`market-tag market-tag--${st.market.toLowerCase()}`}>{st.market}</span>
-                            <Link
-                              href={`/stocks/${st.slug}`}
-                              className="font-mono text-sm"
-                              style={{ fontWeight: 700, color: "var(--md-sys-color-on-surface)" }}
-                              onClick={(e) => e.stopPropagation()}
+        <div style={{ paddingBottom: "var(--space-12)" }}>
+          {/* 桌機版（>= 1025px）：5 欄 table-layout: fixed 零橫向滾動，無冗餘操作欄 */}
+          <div className="stock-list-desktop">
+            <div className="editorial-table-wrap">
+              <table className="editorial-table editorial-table--clean">
+                <colgroup>
+                  <col style={{ width: "30%" }} />
+                  <col style={{ width: "15%" }} />
+                  <col style={{ width: "14%" }} />
+                  <col style={{ width: "29%" }} />
+                  <col style={{ width: "12%" }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th style={{ verticalAlign: "middle" }}>標的 / 細分領域</th>
+                    <th style={{ verticalAlign: "middle" }}>訂單位階</th>
+                    <th style={{ verticalAlign: "middle" }}>歸屬主題</th>
+                    <th style={{ verticalAlign: "middle" }}>L1 一句話定性</th>
+                    <th style={{ verticalAlign: "middle" }}>最高權重</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredStocks.map((st) => {
+                    const starred = isStarred(st.key);
+                    const visibleRowThemes = st.themeIds.slice(0, MAX_ROW_THEMES);
+                    const hiddenRowThemes = Math.max(0, st.themeIds.length - MAX_ROW_THEMES);
+                    return (
+                      <tr
+                        key={st.key}
+                        className="is-clickable"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => openStockDrawer(st.slug, st.primaryThemeId)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openStockDrawer(st.slug, st.primaryThemeId);
+                          }
+                        }}
+                      >
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div className="rail-cell">
+                            <span className={`status-rail status-rail--${st.primaryStatus}`} aria-hidden="true" />
+                            <button
+                              type="button"
+                              className={`star-btn-circle${starred ? " is-starred" : ""}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleStar(st.key);
+                              }}
+                              aria-pressed={starred}
+                              aria-label={starred ? `移出自選 ${st.name}` : `加入自選 ${st.name}`}
                             >
-                              {st.ticker}
-                            </Link>
-                            <span className="rail-cell-title">{st.name}</span>
-                            {st.isDualTheme && (
-                              <span
-                                className="caption-meta"
-                                style={{
-                                  padding: "2px 8px",
-                                  borderRadius: "var(--md-sys-shape-sm)",
-                                  background: "var(--md-sys-color-tertiary-container)",
-                                  color: "var(--md-sys-color-on-tertiary-container)",
-                                  fontWeight: 600,
-                                }}
-                              >
-                                雙主題
+                              <StarIcon filled={starred} />
+                            </button>
+                            <div style={{ minWidth: 0, flex: "1 1 auto" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                                <span className={`market-tag market-tag--${st.market.toLowerCase()}`}>{st.market}</span>
+                                <span className="font-mono text-sm" style={{ fontWeight: 700, color: "var(--md-sys-color-on-surface)" }}>
+                                  {st.ticker}
+                                </span>
+                                <span className="rail-cell-title">{st.name}</span>
+                              </div>
+                              <div className="rail-cell-sub">{st.primarySegment}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
+                            <span className={`status-badge status-badge--${st.primaryStatus}`}>
+                              {stocksData.meta.statusLabels[st.primaryStatus]}
+                            </span>
+                            <span className="caption-meta">{st.primaryStatusBadge}</span>
+                          </div>
+                        </td>
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                            {visibleRowThemes.map((tid) => (
+                              <span key={tid} className="caption-meta" style={{ color: "var(--md-sys-color-on-surface-variant)" }}>
+                                {themeTitleMap[tid]}
                               </span>
+                            ))}
+                            {hiddenRowThemes > 0 && (
+                              <span className="caption-meta font-mono">+{hiddenRowThemes}</span>
                             )}
                           </div>
-                          <div className="rail-cell-sub">{st.primarySegment}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td style={{ verticalAlign: "middle" }}>
-                      <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
-                        <span className={`status-badge status-badge--${st.primaryStatus}`}>
-                          {stocksData.meta.statusLabels[st.primaryStatus]}
-                        </span>
-                        <span className="caption-meta">{st.primaryStatusBadge}</span>
-                      </div>
-                    </td>
-                    <td style={{ verticalAlign: "middle" }}>
-                      <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                        {st.themeIds.map((tid) => (
-                          <span key={tid} className="caption-meta" style={{ color: "var(--md-sys-color-on-surface-variant)" }}>
-                            {themeTitleMap[tid]}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td style={{ verticalAlign: "middle" }}>
-                      <div className="text-sm" style={{ color: "var(--md-sys-color-on-surface-variant)", maxWidth: "42ch", lineHeight: 1.55 }}>
-                        {st.orderVerdict}
-                      </div>
-                    </td>
-                    <td style={{ verticalAlign: "middle" }}>
-                      <div className="weight-cell">
-                        <span className="weight-num">{st.maxWeight}</span>
-                        <div className="weight-bar">
-                          <div
-                            className={`weight-bar-fill weight-bar-fill--${st.primaryStatus}`}
-                            style={{ width: `${st.maxWeight}%` }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                    <td style={{ verticalAlign: "middle", textAlign: "right" }}>
-                      <div
-                        style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}
-                        onClick={(e) => e.stopPropagation()}
+                        </td>
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div className="text-sm" style={{ color: "var(--md-sys-color-on-surface-variant)", lineHeight: 1.55 }}>
+                            {st.orderVerdict}
+                          </div>
+                        </td>
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div className="weight-cell">
+                            <span className="weight-num">{st.maxWeight}</span>
+                            <div className="weight-bar">
+                              <div
+                                className={`weight-bar-fill weight-bar-fill--${st.primaryStatus}`}
+                                style={{ width: `${st.maxWeight}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 平板與手機版（<= 1024px）：結構化卡片清單，零橫向滾動 */}
+          <div className="stock-list-compact">
+            {filteredStocks.map((st) => {
+              const starred = isStarred(st.key);
+              const visibleRowThemes = st.themeIds.slice(0, MAX_ROW_THEMES);
+              const hiddenRowThemes = Math.max(0, st.themeIds.length - MAX_ROW_THEMES);
+              const rowThemesLabel =
+                visibleRowThemes.map((tid) => themeTitleMap[tid]).join(" · ") +
+                (hiddenRowThemes > 0 ? ` +${hiddenRowThemes}` : "");
+              return (
+                <article
+                  key={st.key}
+                  className={`stock-compact-card stock-compact-card--${st.primaryStatus}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openStockDrawer(st.slug, st.primaryThemeId)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openStockDrawer(st.slug, st.primaryThemeId);
+                    }
+                  }}
+                >
+                  <div className="stock-compact-head">
+                    <div className="stock-compact-title-group">
+                      <button
+                        type="button"
+                        className={`star-btn-circle${starred ? " is-starred" : ""}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleStar(st.key);
+                        }}
+                        aria-pressed={starred}
+                        aria-label={starred ? `移出自選 ${st.name}` : `加入自選 ${st.name}`}
                       >
-                        <button
-                          type="button"
-                          className="md-btn md-btn-outlined"
-                          style={{ minHeight: "40px", padding: "6px 10px" }}
-                          onClick={() => toggleStar(st.key)}
-                          aria-label={starred ? `移出自選 ${st.name}` : `加入自選 ${st.name}`}
-                        >
-                          {starred ? "★" : "☆"}
-                        </button>
-                        <button
-                          type="button"
-                          className="md-btn md-btn-outlined"
-                          style={{ minHeight: "40px", padding: "6px 12px" }}
-                          onClick={() => openStockDrawer(st.slug, st.primaryThemeId)}
-                        >
-                          快覽
-                        </button>
-                        <Link
-                          href={`/stocks/${st.slug}`}
-                          className="md-btn md-btn-text"
-                          style={{ minHeight: "40px", padding: "6px 10px" }}
-                        >
-                          深讀 →
-                        </Link>
+                        <StarIcon filled={starred} />
+                      </button>
+                      <div style={{ minWidth: 0, flex: "1 1 auto" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                          <span className={`market-tag market-tag--${st.market.toLowerCase()}`}>{st.market}</span>
+                          <span className="font-mono text-sm" style={{ fontWeight: 700, color: "var(--md-sys-color-on-surface)" }}>
+                            {st.ticker}
+                          </span>
+                          <span className="rail-cell-title">{st.name}</span>
+                        </div>
+                        <div className="rail-cell-sub">{st.primarySegment}</div>
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    </div>
+
+                    <div className="stock-compact-meta-top">
+                      <span className={`status-badge status-badge--${st.primaryStatus}`}>
+                        {stocksData.meta.statusLabels[st.primaryStatus]}
+                      </span>
+                      <span className="caption-meta">{rowThemesLabel}</span>
+                    </div>
+                  </div>
+
+                  <p className="stock-compact-verdict">{st.orderVerdict}</p>
+
+                  <div className="stock-compact-weight">
+                    <span className="caption-meta" style={{ flexShrink: 0 }}>最高權重</span>
+                    <span className="weight-num" style={{ flexShrink: 0 }}>{st.maxWeight}</span>
+                    <div className="weight-bar">
+                      <div
+                        className={`weight-bar-fill weight-bar-fill--${st.primaryStatus}`}
+                        style={{ width: `${st.maxWeight}%` }}
+                      />
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

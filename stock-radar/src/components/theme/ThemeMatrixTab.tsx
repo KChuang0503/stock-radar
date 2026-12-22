@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import { useAppShell } from "@/components/shell/AppShellContext";
 import type {
   Cluster,
@@ -19,6 +18,12 @@ type MatrixSort = "weight_desc" | "weight_asc" | "ticker_asc";
 
 const PAGE_SIZE = 20;
 
+const STATUS_RAIL_COLOR: Record<OrderStatus, string> = {
+  core: "var(--status-core)",
+  spillover: "var(--status-spillover)",
+  marginalized: "var(--status-marginal)",
+};
+
 interface ThemeMatrixTabProps {
   theme: Theme;
   clusters: Cluster[];
@@ -26,6 +31,24 @@ interface ThemeMatrixTabProps {
   statusLabels: Record<OrderStatus, string>;
   activeClusterId: string;
   onClusterChange: (nextClusterId: string) => void;
+}
+
+function StarIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  );
 }
 
 export function ThemeMatrixTab({
@@ -139,6 +162,16 @@ export function ThemeMatrixTab({
     setPage(1);
     if (activeClusterId !== "ALL") {
       onClusterChange("ALL");
+    }
+  };
+
+  const handleRowKeyDown = (
+    e: KeyboardEvent<HTMLElement>,
+    slug: string
+  ) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openStockDrawer(slug, theme.id);
     }
   };
 
@@ -413,151 +446,236 @@ export function ThemeMatrixTab({
         </div>
       ) : (
         <>
-          <div className="editorial-table-wrap">
-            <table className="editorial-table editorial-table--responsive data-table">
-              <thead>
-                <tr>
-                  <th style={{ minWidth: "240px", verticalAlign: "middle" }}>標的 / 細分領域</th>
-                  <th style={{ minWidth: "126px", verticalAlign: "middle" }}>訂單位階</th>
-                  <th style={{ minWidth: "130px", verticalAlign: "middle" }}>層級 / 族群</th>
-                  <th style={{ minWidth: "250px", verticalAlign: "middle" }}>L1 一句話定性</th>
-                  <th style={{ minWidth: "104px", verticalAlign: "middle" }}>權重</th>
-                  <th style={{ minWidth: "176px", textAlign: "right", verticalAlign: "middle" }}>
-                    操作
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((st) => {
-                  const tierInfo = tierMap.get(st.tier);
-                  const clusterInfo = clusterMap.get(st.clusterId);
-                  const starred = isStarred(st.key);
-                  const tierShort = tierInfo ? tierInfo.name.split("·")[0].trim() : st.tier;
+          {/* 桌機版（>= 1025px）：5 欄 table-layout: fixed 零橫向滾動表，點擊整列開啟 L2 快覽抽屜 */}
+          <div className="stock-list-desktop">
+            <div className="editorial-table-wrap">
+              <table className="editorial-table editorial-table--clean data-table">
+                <colgroup>
+                  <col style={{ width: "30%" }} />
+                  <col style={{ width: "15%" }} />
+                  <col style={{ width: "15%" }} />
+                  <col style={{ width: "28%" }} />
+                  <col style={{ width: "12%" }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th style={{ verticalAlign: "middle" }}>標的 / 細分領域</th>
+                    <th style={{ verticalAlign: "middle" }}>訂單位階</th>
+                    <th style={{ verticalAlign: "middle" }}>層級 / 族群</th>
+                    <th style={{ verticalAlign: "middle" }}>L1 一句話定性</th>
+                    <th style={{ verticalAlign: "middle" }}>權重</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((st) => {
+                    const tierInfo = tierMap.get(st.tier);
+                    const clusterInfo = clusterMap.get(st.clusterId);
+                    const starred = isStarred(st.key);
+                    const tierShort = tierInfo ? tierInfo.name.split("·")[0].trim() : st.tier;
 
-                  return (
-                    <tr
-                      key={st.key}
-                      className="is-clickable"
-                      onClick={() => openStockDrawer(st.slug, theme.id)}
-                    >
-                      <td style={{ verticalAlign: "middle" }}>
-                        <div className="rail-cell">
-                          <span
-                            className={`status-rail status-rail--${st.orderStatus}`}
-                            aria-hidden="true"
-                          />
-                          <div style={{ minWidth: 0 }}>
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "8px",
-                                flexWrap: "wrap",
+                    return (
+                      <tr
+                        key={st.key}
+                        className="is-clickable"
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`檢視 ${st.ticker} ${st.name} 快覽摘要`}
+                        onClick={() => openStockDrawer(st.slug, theme.id)}
+                        onKeyDown={(e) => handleRowKeyDown(e, st.slug)}
+                      >
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div className="rail-cell">
+                            <span
+                              className={`status-rail status-rail--${st.orderStatus}`}
+                              aria-hidden="true"
+                            />
+                            <button
+                              type="button"
+                              className={`star-btn-circle${starred ? " is-starred" : ""}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleStar(st.key);
                               }}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              aria-label={starred ? `移出自選 ${st.name}` : `加入自選 ${st.name}`}
+                              aria-pressed={starred}
                             >
-                              <span className={`market-tag market-tag--${st.market.toLowerCase()}`}>
-                                {st.market}
-                              </span>
-                              <Link
-                                href={`/stocks/${st.slug}`}
-                                className="ticker-link-btn"
-                                onClick={(e) => e.stopPropagation()}
+                              <StarIcon filled={starred} />
+                            </button>
+                            <div style={{ minWidth: 0, flex: "1 1 auto" }}>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "8px",
+                                  flexWrap: "wrap",
+                                }}
                               >
-                                {st.ticker}
-                              </Link>
-                              <span className="rail-cell-title">{st.name}</span>
-                              {st.isDualTheme && (
-                                <span className="dual-chip" title="跨能源與 AI 電力 × AI 算力雙主題核心股">
-                                  雙
+                                <span className={`market-tag market-tag--${st.market.toLowerCase()}`}>
+                                  {st.market}
                                 </span>
-                              )}
+                                <span
+                                  className="font-mono"
+                                  style={{
+                                    fontSize: "var(--text-meta)",
+                                    fontWeight: 700,
+                                    color: "var(--md-sys-color-on-surface)",
+                                  }}
+                                >
+                                  {st.ticker}
+                                </span>
+                                <span className="rail-cell-title">{st.name}</span>
+                              </div>
+                              <div className="rail-cell-sub">{st.segment}</div>
                             </div>
-                            <div className="rail-cell-sub">{st.segment}</div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      <td style={{ verticalAlign: "middle" }}>
-                        <span className="mobile-field-label">位階</span>
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div
+                            style={{
+                              display: "inline-flex",
+                              flexDirection: "column",
+                              gap: "4px",
+                              alignItems: "flex-start",
+                            }}
+                          >
+                            <span className={`status-badge status-badge--${st.orderStatus}`}>
+                              {statusLabels[st.orderStatus] ?? st.orderStatus}
+                            </span>
+                            <span className="caption-meta">{st.statusBadge}</span>
+                          </div>
+                        </td>
+
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                            <span
+                              className="text-sm"
+                              style={{ color: "var(--md-sys-color-on-surface)" }}
+                            >
+                              {tierShort}
+                            </span>
+                            <span className="caption-meta">
+                              {clusterInfo ? clusterInfo.title : tierInfo?.stageLabel ?? ""}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div className="verdict-cell-text">{st.orderVerdict}</div>
+                        </td>
+
+                        <td style={{ verticalAlign: "middle" }}>
+                          <div className="weight-cell">
+                            <span className="weight-num">{st.weight}</span>
+                            <div className="weight-bar" aria-hidden="true">
+                              <div
+                                className={`weight-bar-fill weight-bar-fill--${st.orderStatus}`}
+                                style={{ width: `${Math.min(100, Math.max(0, st.weight))}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 平板與手機版（<= 1024px）：結構化零橫向滾動卡片清單，點擊整卡開啟 L2 快覽抽屜 */}
+          <div className="stock-list-compact" aria-label="吃單矩陣卡片清單">
+            {visibleRows.map((st) => {
+              const tierInfo = tierMap.get(st.tier);
+              const clusterInfo = clusterMap.get(st.clusterId);
+              const starred = isStarred(st.key);
+              const tierShort = tierInfo ? tierInfo.name.split("·")[0].trim() : st.tier;
+              const clusterLabel = clusterInfo
+                ? clusterInfo.title
+                : tierInfo?.stageLabel ?? "";
+
+              return (
+                <article
+                  key={st.key}
+                  className={`stock-compact-card stock-compact-card--${st.orderStatus}`}
+                  style={{ borderLeftColor: STATUS_RAIL_COLOR[st.orderStatus] }}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`檢視 ${st.ticker} ${st.name} 快覽摘要`}
+                  onClick={() => openStockDrawer(st.slug, theme.id)}
+                  onKeyDown={(e) => handleRowKeyDown(e, st.slug)}
+                >
+                  <div className="stock-compact-head">
+                    <div className="stock-compact-title-group">
+                      <button
+                        type="button"
+                        className={`star-btn-circle${starred ? " is-starred" : ""}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleStar(st.key);
+                        }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        aria-label={starred ? `移出自選 ${st.name}` : `加入自選 ${st.name}`}
+                        aria-pressed={starred}
+                      >
+                        <StarIcon filled={starred} />
+                      </button>
+
+                      <div style={{ minWidth: 0, flex: "1 1 auto" }}>
                         <div
                           style={{
-                            display: "inline-flex",
-                            flexDirection: "column",
-                            gap: "4px",
-                            alignItems: "flex-start",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            flexWrap: "wrap",
                           }}
                         >
-                          <span className={`status-badge status-badge--${st.orderStatus}`}>
-                            {statusLabels[st.orderStatus] ?? st.orderStatus}
+                          <span className={`market-tag market-tag--${st.market.toLowerCase()}`}>
+                            {st.market}
                           </span>
-                          <span className="caption-meta">{st.statusBadge}</span>
-                        </div>
-                      </td>
-
-                      <td style={{ verticalAlign: "middle" }}>
-                        <span className="mobile-field-label">層級</span>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                          <span className="text-sm" style={{ color: "var(--md-sys-color-on-surface)" }}>
-                            {tierShort}
+                          <span
+                            className="font-mono"
+                            style={{
+                              fontSize: "var(--text-meta)",
+                              fontWeight: 700,
+                              color: "var(--md-sys-color-on-surface)",
+                            }}
+                          >
+                            {st.ticker}
                           </span>
-                          <span className="caption-meta">
-                            {clusterInfo ? clusterInfo.title : tierInfo?.stageLabel ?? ""}
-                          </span>
+                          <span className="rail-cell-title">{st.name}</span>
                         </div>
-                      </td>
+                        <div className="rail-cell-sub">{st.segment}</div>
+                      </div>
+                    </div>
 
-                      <td style={{ verticalAlign: "middle" }}>
-                        <span className="mobile-field-label">定性</span>
-                        <div className="verdict-cell-text">{st.orderVerdict}</div>
-                      </td>
+                    <div className="stock-compact-meta-top">
+                      <span className={`status-badge status-badge--${st.orderStatus}`}>
+                        {statusLabels[st.orderStatus] ?? st.orderStatus}
+                      </span>
+                      <span className="caption-meta">
+                        {tierShort}
+                        {clusterLabel ? ` · ${clusterLabel}` : ""}
+                      </span>
+                    </div>
+                  </div>
 
-                      <td style={{ verticalAlign: "middle" }}>
-                        <span className="mobile-field-label">權重</span>
-                        <div className="weight-cell">
-                          <span className="weight-num">{st.weight}</span>
-                          <div className="weight-bar" aria-hidden="true">
-                            <div
-                              className={`weight-bar-fill weight-bar-fill--${st.orderStatus}`}
-                              style={{ width: `${Math.min(100, Math.max(0, st.weight))}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
+                  <p className="stock-compact-verdict">{st.orderVerdict}</p>
 
-                      <td style={{ verticalAlign: "middle", textAlign: "right" }}>
-                        <div
-                          className="row-actions-inline"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            className={`star-btn${starred ? " is-starred" : ""}`}
-                            onClick={() => toggleStar(st.key)}
-                            aria-label={starred ? `移出自選 ${st.name}` : `加入自選 ${st.name}`}
-                            aria-pressed={starred}
-                          >
-                            {starred ? "★" : "☆"}
-                          </button>
-                          <button
-                            type="button"
-                            className="md-btn md-btn-outlined btn-compact"
-                            onClick={() => openStockDrawer(st.slug, theme.id)}
-                          >
-                            快覽
-                          </button>
-                          <Link
-                            href={`/stocks/${st.slug}`}
-                            className="md-btn md-btn-text btn-compact"
-                          >
-                            深讀 →
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  <div className="stock-compact-weight">
+                    <span className="caption-meta">影響力權重</span>
+                    <span className="weight-num">{st.weight}</span>
+                    <div className="weight-bar" aria-hidden="true" style={{ flex: "1 1 80px" }}>
+                      <div
+                        className={`weight-bar-fill weight-bar-fill--${st.orderStatus}`}
+                        style={{ width: `${Math.min(100, Math.max(0, st.weight))}%` }}
+                      />
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {!showAll && totalPages > 1 && (

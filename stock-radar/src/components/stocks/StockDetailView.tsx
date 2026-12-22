@@ -4,10 +4,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { RelationStrength, StockDetailResponse, ThemeId } from "@/lib/types";
 import { useAppShell } from "@/components/shell/AppShellContext";
+import { useProseScrollSpy } from "@/lib/useProseScrollSpy";
 
 interface StockDetailViewProps {
   detail: StockDetailResponse;
 }
+
+const STOCK_DETAIL_TOC = [
+  { id: "sec-verdict", label: "01 核心訂單定性" },
+  { id: "sec-moat", label: "02 技術壁壘與定位" },
+  { id: "sec-fcf", label: "03 FCF 自由現金流驗證" },
+  { id: "sec-risk", label: "04 反方壓力測試" },
+  { id: "sec-relations", label: "05 上下游因果傳導" },
+  { id: "sec-notes", label: "06 個人研究筆記" },
+] as const;
+
+const STOCK_DETAIL_SECTION_IDS = STOCK_DETAIL_TOC.map((item) => item.id);
 
 function strengthLabel(strength: RelationStrength): string {
   if (strength === "strong") return "強傳導";
@@ -18,6 +30,7 @@ function strengthLabel(strength: RelationStrength): string {
 export function StockDetailView({ detail }: StockDetailViewProps) {
   const { isStarred, toggleStar, notesByStock, saveNote, openStockDrawer } = useAppShell();
   const { meta, stock, memberships, upstreamRelations, downstreamRelations, relatedClusterPeers } = detail;
+  const { activeId, tocRef, scrollToSection } = useProseScrollSpy(STOCK_DETAIL_SECTION_IDS);
 
   const [activeThemeId, setActiveThemeId] = useState<ThemeId>(stock.primaryThemeId);
   const [noteDraft, setNoteDraft] = useState<string>("");
@@ -69,13 +82,6 @@ export function StockDetailView({ detail }: StockDetailViewProps) {
     const hh = String(now.getHours()).padStart(2, "0");
     const mm = String(now.getMinutes()).padStart(2, "0");
     setSavedHint(`已自動儲存 · ${hh}:${mm}`);
-  };
-
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
   };
 
   return (
@@ -133,21 +139,6 @@ export function StockDetailView({ detail }: StockDetailViewProps) {
                 <span className={`status-badge status-badge--${activeMembership.orderStatus}`}>
                   {meta.statusLabels[activeMembership.orderStatus]}
                 </span>
-                {stock.isDualTheme && (
-                  <span
-                    className="caption-meta"
-                    style={{
-                      padding: "2px 8px",
-                      borderRadius: "var(--md-sys-shape-sm)",
-                      background: "var(--md-sys-color-tertiary-container)",
-                      color: "var(--md-sys-color-on-tertiary-container)",
-                      border: "1px solid var(--accent-amber-border)",
-                      fontWeight: 600,
-                    }}
-                  >
-                    雙主題核心樞紐
-                  </span>
-                )}
               </div>
               <h1 className="display-title" style={{ marginTop: "8px" }}>
                 {stock.name}
@@ -158,8 +149,8 @@ export function StockDetailView({ detail }: StockDetailViewProps) {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", maxWidth: "100%", minWidth: 0 }}>
-              {stock.isDualTheme && memberships.length > 1 && (
-                <div className="md-segmented pill-switch" role="group" aria-label="跨雙主題視角切換">
+              {memberships.length > 1 && (
+                <div className="md-segmented pill-switch" role="group" aria-label="所屬主題視角切換">
                   {memberships.map((m) => {
                     const active = m.themeId === activeMembership.themeId;
                     return (
@@ -239,25 +230,21 @@ export function StockDetailView({ detail }: StockDetailViewProps) {
       {/* L3 編輯長文剖析（700px 閱讀欄寬＋左側固定目錄） */}
       <section className="section-band section-band--compact">
         <div className="prose-layout">
-          <aside className="prose-toc" aria-label="個股研究目錄">
-            <button type="button" className="prose-toc-link is-active" onClick={() => scrollToSection("sec-verdict")}>
-              01 核心訂單定性
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollToSection("sec-moat")}>
-              02 技術壁壘與定位
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollToSection("sec-fcf")}>
-              03 FCF 自由現金流驗證
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollToSection("sec-risk")}>
-              04 反方壓力測試
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollToSection("sec-relations")}>
-              05 上下游因果傳導
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollToSection("sec-notes")}>
-              06 個人研究筆記
-            </button>
+          <aside ref={tocRef} className="prose-toc" aria-label="個股研究目錄">
+            {STOCK_DETAIL_TOC.map((item) => {
+              const active = activeId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`prose-toc-link${active ? " is-active" : ""}`}
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => scrollToSection(item.id)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </aside>
 
           <article className="reading-prose">
@@ -315,14 +302,21 @@ export function StockDetailView({ detail }: StockDetailViewProps) {
           </div>
         ) : (
           <div className="editorial-table-wrap">
-            <table className="editorial-table editorial-table--responsive">
+            <table className="editorial-table editorial-table--responsive editorial-table--clean">
+              <colgroup>
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "26%" }} />
+                <col style={{ width: "28%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "16%" }} />
+              </colgroup>
               <thead>
                 <tr>
-                  <th style={{ minWidth: "120px", verticalAlign: "middle" }}>傳導方向</th>
-                  <th style={{ minWidth: "220px", verticalAlign: "middle" }}>關聯對手股</th>
-                  <th style={{ minWidth: "240px", verticalAlign: "middle" }}>因果傳導關係</th>
-                  <th style={{ minWidth: "130px", verticalAlign: "middle" }}>跨市場性質</th>
-                  <th style={{ minWidth: "120px", verticalAlign: "middle" }}>傳導強度</th>
+                  <th style={{ verticalAlign: "middle" }}>傳導方向</th>
+                  <th style={{ verticalAlign: "middle" }}>關聯對手股</th>
+                  <th style={{ verticalAlign: "middle" }}>因果傳導關係</th>
+                  <th style={{ verticalAlign: "middle" }}>跨市場性質</th>
+                  <th style={{ verticalAlign: "middle" }}>傳導強度</th>
                 </tr>
               </thead>
               <tbody>
