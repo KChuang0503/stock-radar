@@ -893,7 +893,6 @@ export function ThemeTopologyTab({
                   <span className={`status-badge status-badge--${focusedStock.orderStatus}`}>
                     {statusLabels[focusedStock.orderStatus] ?? focusedStock.orderStatus}
                   </span>
-                  {focusedStock.isDualTheme && <span className="dual-chip">雙主題</span>}
                 </div>
 
                 <div>

@@ -2,20 +2,25 @@
 
 import Link from "next/link";
 import type { MetaInfo } from "@/lib/types";
+import { useProseScrollSpy } from "@/lib/useProseScrollSpy";
 
 interface MethodologyViewProps {
   meta: MetaInfo;
 }
 
+const METHODOLOGY_TOC = [
+  { id: "meth-status", label: "01 三級訂單位階定義" },
+  { id: "meth-weight", label: "02 影響力權重評分公式" },
+  { id: "meth-dedup", label: "03 跨市場去重主檔邏輯" },
+  { id: "meth-discovery", label: "04 題材探索榜單演算法" },
+  { id: "meth-counter", label: "05 強制反方壓力測試" },
+] as const;
+
+const METHODOLOGY_SECTION_IDS = METHODOLOGY_TOC.map((item) => item.id);
+
 export function MethodologyView({ meta }: MethodologyViewProps) {
   const stats = meta.stats;
-
-  const scrollTo = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
+  const { activeId, tocRef, scrollToSection } = useProseScrollSpy(METHODOLOGY_SECTION_IDS);
 
   return (
     <div className="container">
@@ -24,29 +29,28 @@ export function MethodologyView({ meta }: MethodologyViewProps) {
           {meta.brandEn} METHODOLOGY · {meta.asOf}
         </span>
         <h1 className="page-title">研究口徑與評估方法論</h1>
-        <p className="md-type-body" style={{ maxWidth: "68ch" }}>
+        <p className="md-type-body">
           公開「{meta.siteName}」三級訂單位階定義、權重評分公式、跨市場去重主檔邏輯、題材探索榜單演算法與強制反方壓力測試準則。
         </p>
       </section>
 
       <section className="section-band section-band--compact" style={{ paddingBottom: "var(--space-12)" }}>
         <div className="prose-layout">
-          <aside className="prose-toc" aria-label="方法論目錄">
-            <button type="button" className="prose-toc-link is-active" onClick={() => scrollTo("meth-status")}>
-              01 三級訂單位階定義
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollTo("meth-weight")}>
-              02 影響力權重評分公式
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollTo("meth-dedup")}>
-              03 跨市場去重主檔邏輯
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollTo("meth-discovery")}>
-              04 題材探索榜單演算法
-            </button>
-            <button type="button" className="prose-toc-link" onClick={() => scrollTo("meth-counter")}>
-              05 強制反方壓力測試
-            </button>
+          <aside ref={tocRef} className="prose-toc" aria-label="方法論目錄">
+            {METHODOLOGY_TOC.map((item) => {
+              const active = activeId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`prose-toc-link${active ? " is-active" : ""}`}
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => scrollToSection(item.id)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </aside>
 
           <article className="reading-prose">
@@ -56,11 +60,16 @@ export function MethodologyView({ meta }: MethodologyViewProps) {
             </p>
 
             <div className="editorial-table-wrap" style={{ margin: "var(--space-4) 0 var(--space-6)" }}>
-              <table className="editorial-table editorial-table--responsive">
+              <table className="editorial-table editorial-table--responsive editorial-table--clean">
+                <colgroup>
+                  <col style={{ width: "22%" }} />
+                  <col style={{ width: "14%" }} />
+                  <col style={{ width: "64%" }} />
+                </colgroup>
                 <thead>
                   <tr>
-                    <th style={{ minWidth: "150px", verticalAlign: "middle" }}>位階分類</th>
-                    <th style={{ minWidth: "90px", verticalAlign: "middle" }}>現有檔數</th>
+                    <th style={{ verticalAlign: "middle" }}>位階分類</th>
+                    <th style={{ verticalAlign: "middle" }}>現有檔數</th>
                     <th style={{ verticalAlign: "middle" }}>判定標準與財務特徵</th>
                   </tr>
                 </thead>

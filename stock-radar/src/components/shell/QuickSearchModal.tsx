@@ -249,9 +249,6 @@ export function QuickSearchModal() {
                     </span>
                     <span className="quick-search-ticker">{item.ticker}</span>
                     <span className="quick-search-name">{item.name}</span>
-                    {item.isDualTheme && (
-                      <span className="dual-chip">雙主題</span>
-                    )}
                   </div>
 
                   <div className="quick-search-meta">
