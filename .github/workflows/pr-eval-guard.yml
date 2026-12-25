@@ -36,8 +36,12 @@ jobs:
           while IFS= read -r -d '' file; do
             case "$file" in
               .env|.env.*)
-                if [[ "$file" != ".env.example" ]]; then
+                if [[ "$file" != ".env.example" && "$file" != ".env.enc" ]]; then
                   BAD_FILES+=("$file (env secret)")
+                elif [[ "$file" == ".env.enc" ]]; then
+                  if ! node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(d.format!=="stock-radar-env-enc-v1"||d.cipher!=="aes-256-gcm"||!d.ciphertext||!d.salt||!d.iv||!d.tag)process.exit(1);' "$file" 2>/dev/null; then
+                    BAD_FILES+=("$file (invalid encrypted envelope; possible plaintext leak)")
+                  fi
                 fi
                 ;;
               *.pem|*.key|*.chroma|*.faiss|*.faiss.index|*.safetensors|*.gguf|*.ggml|*.pt|*.pth|*.ckpt|*.onnx|*.h5)

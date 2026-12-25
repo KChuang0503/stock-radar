@@ -156,7 +156,7 @@ git config user.email $GitEmail
 git add -A
 $StagedFiles = git diff --cached --name-only
 $Blocked = $StagedFiles | Where-Object {
-    ($_ -match '(^|/)\.env(\.|$)' -and $_ -ne '.env.example') -or
+    ($_ -match '(^|/)\.env(\.|$)' -and $_ -ne '.env.example' -and $_ -ne '.env.enc') -or
     ($_ -match '\.(pem|key|faiss|safetensors|gguf|pt|pth|ckpt|onnx)$') -or
     ($_ -match '(^|/)\.chroma(/|$)')
 }
